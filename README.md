@@ -2653,7 +2653,9 @@ other both arrive. You are only asked about something **both** devices changed
 to different values — the window names each one (for example "2026 · Parking ·
 Oct 2026 — this device: $122.00; Google: $120.00") and your choice settles just
 those; everything else is kept either way. Which tab you are on and the price
-cache never count as a change. When a device has no remembered copy to compare
+cache never count as a change — and neither does a holding's looked-up price:
+when both devices fetched the same ticker at different times, the newer quote
+is kept without asking (a price you typed by hand is still yours to settle). When a device has no remembered copy to compare
 against (the first sign-in on it, or the first sync after this update), the
 window falls back to choosing a whole copy, but it now shows when each copy was
 last saved, marks the newer one, and lists what is different. An offline edit waits on this

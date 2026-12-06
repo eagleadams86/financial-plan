@@ -35989,7 +35989,45 @@ function mergePlans(base, local, remote, prefer) {
     else v = syncMerge3(b[k], l[k], r[k], [k], out);
     if (v !== undefined) merged[k] = v;
   }
-  return { merged, conflicts: out.conflicts };
+  return { merged, conflicts: syncSettleFetchedPrices(out.conflicts, merged, l, r) };
+}
+/* A FETCHED price is never a question (2026-12-06). A price refresh writes the
+   quote back onto every holding that carries the ticker, so two devices that
+   each looked the same fund up at different times had both "changed" the
+   holding's price, to different figures — and the reader was asked which copy
+   of "Side · Daf" to keep, over a number neither device's owner typed. The
+   quote caches already merge newest-first; a holding whose price clashes takes
+   the newest quote the same way, as long as BOTH prices in the clash are fetched
+   ones — each equal to its own copy's cached quote. A price somebody typed by
+   hand matches no quote (or sits on a row with lookups off) and is still
+   asked about.
+   Walks `merged` by the conflict's own path; pure, pinned. */
+function syncSettleFetchedPrices(conflicts, merged, l, r) {
+  const quotes = syncIsObj(merged.quotes) ? merged.quotes : {};
+  const at = (plan, path) => {
+    let v = plan;
+    for (const s of path) {
+      if (v === undefined || v === null) return undefined;
+      v = syncIsObj(s) ? (Array.isArray(v) ? v.find((e) => syncIsObj(e) && String(e.id) === String(s.id)) : undefined) : v[s];
+    }
+    return v;
+  };
+  const tick = (h) => (syncIsObj(h) && h.lookup !== false ? String(h.ticker || '').trim().toUpperCase() : '');
+  return conflicts.filter((c) => {
+    if (c.path[c.path.length - 1] !== 'price') return true;
+    const row = c.path.slice(0, -1);
+    const lh = at(l, row), rh = at(r, row), mh = at(merged, row);
+    const t = tick(lh);
+    if (!t || t !== tick(rh) || !syncIsObj(mh)) return true;
+    const q = quotes[t];
+    if (!syncIsObj(q) || typeof q.price !== 'number') return true;
+    /* BOTH prices must be fetched ones — each the figure its own copy's cache
+       holds for the ticker. A typed price on either side is that reader's. */
+    const own = (plan, price) => { const o = syncIsObj(plan.quotes) ? plan.quotes[t] : null; return syncIsObj(o) && o.price === price; };
+    if (!own(l, c.local) || !own(r, c.remote)) return true;
+    mh.price = q.price;
+    return false;
+  });
 }
 /* Every place two copies differ, machinery left out — for the case with no
    base copy, where nothing can be merged but the reader can still be told

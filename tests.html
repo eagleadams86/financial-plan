@@ -127,7 +127,7 @@ function ok(cond, note, detail) {
    registers today, so ADDING a test never fails the build; removing one does,
    which is the moment to ask whether it should have gone. Lower it deliberately
    when a test is deliberately retired. */
-const EXPECTED = 1341;
+const EXPECTED = 1342;
 /* HTML comments explain things by naming them — including the very elements
    these assertions look for, and one of those notes lives in a <style> block a
    strip does not reach. So the comments come out before the page is matched
@@ -25369,6 +25369,28 @@ t('layout and price caches are never a conflict and never listed', () => {
   eq(m.merged.ui.tab, 'budget', 'this device keeps its own layout');
   eq(m.merged.quotes, { VOO: { price: 2, ts: 20 }, VTI: { price: 3, ts: 5 } }, 'newest quote wins, key by key');
   eq(W.diffPlans(L, R), []);
+});
+t('a price both devices FETCHED is never asked about: the newer quote wins; a typed one still is', () => {
+  /* 2026-12-06: both devices looked the giving fund's ticker up at different
+     times and the reader was asked which "Side · Daf" to keep. */
+  const W = MW(), mk = () => { const p = mSample(); p.side.daf = [{ ticker: 'ZZTEST', shares: 10, price: 100 }]; p.quotes = { ZZTEST: { price: 100, ts: 10 } }; return p; };
+  const base = mk(), L = mk(), R = mk();
+  L.side.daf[0].price = 105; L.quotes.ZZTEST = { price: 105, ts: 30 };
+  R.side.daf[0].price = 102; R.quotes.ZZTEST = { price: 102, ts: 20 };
+  let m = W.mergePlans(base, L, R, 'remote');
+  eq(m.conflicts.length, 0, 'two fetched prices are not a conflict');
+  eq(m.merged.side.daf[0].price, 105, 'the newer quote, whichever copy was preferred');
+  R.quotes.ZZTEST.ts = 40;
+  eq(W.mergePlans(base, L, R, 'local').merged.side.daf[0].price, 102, 'and the other way about');
+  /* A price typed by hand matches no quote: still a real clash. */
+  L.side.daf[0].price = 250;
+  m = W.mergePlans(base, L, R, 'local');
+  eq(m.conflicts.length, 1, 'a hand-typed price against a fetched one is asked about');
+  /* And a row with lookups off is the reader's own figure on both sides. */
+  L.side.daf[0] = { ticker: 'ZZTEST', shares: 10, price: 105, lookup: false };
+  R.side.daf[0] = { ticker: 'ZZTEST', shares: 10, price: 102, lookup: false };
+  L.quotes.ZZTEST = { price: 105, ts: 50 };
+  ok(W.mergePlans(base, L, R, 'local').conflicts.length >= 1, 'lookups off: asked');
 });
 t('a copy from a NEWER build is never merged', () => {
   const W = MW(), R = mSample();

@@ -6302,6 +6302,18 @@ edits were usually to DIFFERENT things. Now:
   and both save times. **An empty copy never merges** (empty-never-wins
   outranks this), and a NEWER-build copy is never merged (`mergePlans` → null)
   so `finAdopt`'s halt sees it untouched.
+- **A FETCHED price is never a conflict** (`syncSettleFetchedPrices`,
+  2026-12-06). A refresh writes the quote onto every holding carrying the
+  ticker, so two devices that each looked a fund up at different times both
+  "changed" `price` — Charles was asked to choose a copy of "Side · Daf" over
+  a figure nobody typed. A `…price` conflict on a holding (same ticker both
+  sides, `lookup !== false`) is settled to the merged cache's newest quote
+  when EACH side's price equals its OWN copy's cached quote; a hand-typed
+  price or a lookups-off row is still asked about. Reordering "sync before
+  lookup" was considered and not done: it narrows the window but an offline
+  device still fetches before it can sync, and this closes the case outright.
+  Not yet handled: the NO-base whole-copy path still lists a fetched price as
+  a difference (`diffPlans`).
 - Every plan goes through `syncNormal` (= `planFrom(migrate(coerceShape()))`)
   before comparing, so a default filled in on one side is never a change.
 - The dialog's device time is `fin-updated`, which a tab press also moves —
